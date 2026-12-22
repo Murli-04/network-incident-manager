@@ -1,0 +1,15 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Environment variables and secrets
+.env
+
+# Node / React
+node_modules/
+dist/
+
+# IDE and OS files
+.vscode/
+.DS_Store

@@ -10,18 +10,27 @@ function App() {
   const [error, setError] = useState("");
   const [alerts, setAlerts] = useState([]);
   const [summary, setSummary] = useState(null);
+  const [severityFilter, setSeverityFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
 
-  // Load alerts and analytics when user is logged in.
+  // Load alerts and analytics when user is logged in or filter changes.
   useEffect(() => {
     if (token) {
       loadData();
     }
-  }, [token]);
+  }, [token, severityFilter, statusFilter]);
 
   async function loadData() {
     const headers = { Authorization: `Bearer ${token}` };
 
-    const alertsResponse = await fetch(`${API_URL}/alerts`, { headers });
+    // Build filter query only for selected filters.
+    const params = new URLSearchParams();
+    if (severityFilter) params.append("severity", severityFilter);
+    if (statusFilter) params.append("status", statusFilter);
+
+    const alertsResponse = await fetch(`${API_URL}/alerts?${params}`, {
+      headers,
+    });
     if (alertsResponse.ok) {
       setAlerts(await alertsResponse.json());
     }
@@ -121,7 +130,31 @@ function App() {
       )}
 
       <h2>Alerts</h2>
-      {alerts.length === 0 && <p>No alerts yet.</p>}
+
+      <div className="filters">
+        <select
+          value={severityFilter}
+          onChange={(e) => setSeverityFilter(e.target.value)}
+        >
+          <option value="">All severities</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="medium">Medium</option>
+          <option value="low">Low</option>
+        </select>
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          <option value="open">Open</option>
+          <option value="assigned">Assigned</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </div>
+
+      {alerts.length === 0 && <p>No alerts found.</p>}
       {alerts.map((alert) => (
         <div key={alert.id} className="alert-row">
           <div>

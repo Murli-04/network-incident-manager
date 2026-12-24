@@ -23,6 +23,19 @@ function App() {
     }
   }, [token, severityFilter, statusFilter]);
 
+  // Connect to backend WebSocket for real-time updates.
+  useEffect(() => {
+    if (!token) return;
+
+    const socket = new WebSocket("ws://127.0.0.1:8000/ws");
+
+    socket.onmessage = () => {
+      loadData();
+    };
+
+    return () => socket.close();
+  }, [token, severityFilter, statusFilter]);
+
   async function loadData() {
     const headers = { Authorization: `Bearer ${token}` };
 

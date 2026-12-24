@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException
+from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.security import OAuth2PasswordRequestForm
 from jose import JWTError, jwt
 from sqlalchemy.orm import Session
@@ -21,8 +21,6 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Network Incident Manager")
 
-app = FastAPI(title="Network Incident Manager")
-
 # Allow the React frontend to call this API from the browser.
 app.add_middleware(
     CORSMiddleware,
@@ -31,6 +29,31 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Keep list of connected dashboard browsers for real-time updates.
+connected_clients = []
+
+
+async def broadcast(message: str):
+    # Send message to all connected dashboards.
+    for client in connected_clients:
+        try:
+            await client.send_text(message)
+        except Exception:
+            pass
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    await websocket.accept()
+    connected_clients.append(websocket)
+    try:
+        while True:
+            # Keep connection open. We only send messages, not receive.
+            await websocket.receive_text()
+    except WebSocketDisconnect:
+        connected_clients.remove(websocket)
+
 
 @app.get("/")
 def home():
@@ -93,7 +116,7 @@ def list_sites(
 # ---- Alert APIs ----
 
 @app.post("/alerts", response_model=schemas.AlertOut)
-def create_alert(
+async def create_alert(
     alert: schemas.AlertCreate,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
@@ -107,6 +130,9 @@ def create_alert(
     db.add(new_alert)
     db.commit()
     db.refresh(new_alert)
+
+    # Tell all dashboards that a new alert came.
+    await broadcast("new_alert")
     return new_alert
 
 
@@ -131,8 +157,9 @@ def list_alerts(
     # Newest alerts first, like a live feed.
     return query.order_by(models.Alert.created_at.desc()).all()
 
+
 @app.patch("/alerts/{alert_id}/assign", response_model=schemas.AlertOut)
-def assign_alert(
+async def assign_alert(
     alert_id: int,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
@@ -145,11 +172,12 @@ def assign_alert(
     alert.status = "assigned"
     db.commit()
     db.refresh(alert)
+    await broadcast("alert_updated")
     return alert
 
 
 @app.patch("/alerts/{alert_id}/resolve", response_model=schemas.AlertOut)
-def resolve_alert(
+async def resolve_alert(
     alert_id: int,
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
@@ -162,11 +190,11 @@ def resolve_alert(
     alert.resolved_at = datetime.utcnow()
     db.commit()
     db.refresh(alert)
+    await broadcast("alert_updated")
     return alert
 
-@app.post(
-    "/alerts/{alert_id}/comments", response_model=schemas.CommentOut
-)
+
+@app.post("/alerts/{alert_id}/comments", response_model=schemas.CommentOut)
 def add_comment(
     alert_id: int,
     comment: schemas.CommentCreate,
@@ -188,9 +216,7 @@ def add_comment(
     return new_comment
 
 
-@app.get(
-    "/alerts/{alert_id}/comments", response_model=list[schemas.CommentOut]
-)
+@app.get("/alerts/{alert_id}/comments", response_model=list[schemas.CommentOut])
 def list_comments(
     alert_id: int,
     db: Session = Depends(get_db),
@@ -202,6 +228,7 @@ def list_comments(
         .order_by(models.Comment.created_at)
         .all()
     )
+
 
 @app.get("/analytics/summary")
 def analytics_summary(

@@ -1,25 +1,22 @@
+import os
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import declarative_base, sessionmaker
 
-# Database address. For now we use SQLite, which stores data in a file
-# called app.db. Later we will change this to PostgreSQL.
-DATABASE_URL = "sqlite:///./app.db"
+# Use PostgreSQL in Docker, SQLite for local running and tests.
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app.db")
 
-# Engine = connection to the database.
-# check_same_thread is needed only for SQLite with FastAPI.
-engine = create_engine(
-    DATABASE_URL, connect_args={"check_same_thread": False}
-)
+if DATABASE_URL.startswith("sqlite"):
+    engine = create_engine(
+        DATABASE_URL, connect_args={"check_same_thread": False}
+    )
+else:
+    engine = create_engine(DATABASE_URL)
 
-# SessionLocal is used to create a new database session for each request.
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Base class. All our table classes will inherit from this.
 Base = declarative_base()
 
 
-# Helper function. FastAPI will call this to give each API request
-# its own database session, and close it after the request is done.
 def get_db():
     db = SessionLocal()
     try:

@@ -16,6 +16,7 @@ services:
       - "8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg2://murli:murli123@db:5432/incidents
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
     depends_on:
       - db
 

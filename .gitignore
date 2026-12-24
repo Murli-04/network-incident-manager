@@ -2,14 +2,18 @@
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 
-# Environment variables and secrets
+# Environment and local database
 .env
+.env.*
+!.env.example
+*.db
 
-# Node / React
+# Node
 node_modules/
 dist/
 
-# IDE and OS files
+# Editor and system files
 .vscode/
 .DS_Store

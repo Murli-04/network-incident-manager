@@ -34,6 +34,17 @@ function App() {
     }
   }
 
+  // Assign or resolve one alert, then refresh dashboard.
+  async function updateAlert(alertId, action) {
+    await fetch(`${API_URL}/alerts/${alertId}/${action}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    loadData();
+  }
+
   async function handleLogin(e) {
     e.preventDefault();
     setError("");
@@ -119,6 +130,18 @@ function App() {
           </div>
           <span className={`badge ${alert.severity}`}>{alert.severity}</span>
           <span className="badge status">{alert.status}</span>
+          <div className="actions">
+            {alert.status === "open" && (
+              <button onClick={() => updateAlert(alert.id, "assign")}>
+                Assign to me
+              </button>
+            )}
+            {alert.status !== "resolved" && (
+              <button onClick={() => updateAlert(alert.id, "resolve")}>
+                Resolve
+              </button>
+            )}
+          </div>
         </div>
       ))}
     </div>

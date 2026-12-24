@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from datetime import datetime
 import models
 import schemas
+from fastapi.middleware.cors import CORSMiddleware
 from auth import (
     ALGORITHM,
     SECRET_KEY,
@@ -20,6 +21,16 @@ models.Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Network Incident Manager")
 
+app = FastAPI(title="Network Incident Manager")
+
+# Allow the React frontend to call this API from the browser.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def home():

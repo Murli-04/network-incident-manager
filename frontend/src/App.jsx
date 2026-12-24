@@ -12,6 +12,9 @@ function App() {
   const [summary, setSummary] = useState(null);
   const [severityFilter, setSeverityFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [selectedAlertId, setSelectedAlertId] = useState(null);
+  const [comments, setComments] = useState([]);
+  const [newComment, setNewComment] = useState("");
 
   // Load alerts and analytics when user is logged in or filter changes.
   useEffect(() => {
@@ -52,6 +55,42 @@ function App() {
       },
     });
     loadData();
+  }
+
+  // Open or close comments for one alert.
+  async function toggleComments(alertId) {
+    if (selectedAlertId === alertId) {
+      setSelectedAlertId(null);
+      setComments([]);
+      return;
+    }
+    setSelectedAlertId(alertId);
+    await loadComments(alertId);
+  }
+
+  async function loadComments(alertId) {
+    const response = await fetch(`${API_URL}/alerts/${alertId}/comments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (response.ok) {
+      setComments(await response.json());
+    }
+  }
+
+  async function addComment(alertId) {
+    if (!newComment.trim()) return;
+
+    await fetch(`${API_URL}/alerts/${alertId}/comments`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ message: newComment }),
+    });
+
+    setNewComment("");
+    await loadComments(alertId);
   }
 
   async function handleLogin(e) {
@@ -156,25 +195,50 @@ function App() {
 
       {alerts.length === 0 && <p>No alerts found.</p>}
       {alerts.map((alert) => (
-        <div key={alert.id} className="alert-row">
-          <div>
-            <strong>{alert.title}</strong>
-            <p>{alert.description}</p>
-          </div>
-          <span className={`badge ${alert.severity}`}>{alert.severity}</span>
-          <span className="badge status">{alert.status}</span>
-          <div className="actions">
-            {alert.status === "open" && (
-              <button onClick={() => updateAlert(alert.id, "assign")}>
-                Assign to me
+        <div key={alert.id} className="alert-box">
+          <div className="alert-row">
+            <div>
+              <strong>{alert.title}</strong>
+              <p>{alert.description}</p>
+            </div>
+            <span className={`badge ${alert.severity}`}>{alert.severity}</span>
+            <span className="badge status">{alert.status}</span>
+            <div className="actions">
+              {alert.status === "open" && (
+                <button onClick={() => updateAlert(alert.id, "assign")}>
+                  Assign to me
+                </button>
+              )}
+              {alert.status !== "resolved" && (
+                <button onClick={() => updateAlert(alert.id, "resolve")}>
+                  Resolve
+                </button>
+              )}
+              <button onClick={() => toggleComments(alert.id)}>
+                Comments
               </button>
-            )}
-            {alert.status !== "resolved" && (
-              <button onClick={() => updateAlert(alert.id, "resolve")}>
-                Resolve
-              </button>
-            )}
+            </div>
           </div>
+
+          {selectedAlertId === alert.id && (
+            <div className="comments">
+              {comments.length === 0 && <p>No comments yet.</p>}
+              {comments.map((comment) => (
+                <p key={comment.id} className="comment">
+                  {comment.message}
+                </p>
+              ))}
+              <div className="comment-form">
+                <input
+                  type="text"
+                  placeholder="Write a comment"
+                  value={newComment}
+                  onChange={(e) => setNewComment(e.target.value)}
+                />
+                <button onClick={() => addComment(alert.id)}>Add</button>
+              </div>
+            </div>
+          )}
         </div>
       ))}
     </div>

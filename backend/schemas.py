@@ -67,3 +67,21 @@ class UserOut(BaseModel):
 class Token(BaseModel):
     access_token: str
     token_type: str
+
+
+
+# ---- Comment schemas ----
+
+class CommentCreate(BaseModel):
+    message: str
+
+
+class CommentOut(BaseModel):
+    id: int
+    alert_id: int
+    user_id: int
+    message: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True

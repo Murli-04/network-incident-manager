@@ -1,122 +1,128 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from "react";
+import "./App.css";
+
+const API_URL = "http://127.0.0.1:8000";
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [token, setToken] = useState(localStorage.getItem("token"));
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [alerts, setAlerts] = useState([]);
+  const [summary, setSummary] = useState(null);
+
+  // Load alerts and analytics when user is logged in.
+  useEffect(() => {
+    if (token) {
+      loadData();
+    }
+  }, [token]);
+
+  async function loadData() {
+    const headers = { Authorization: `Bearer ${token}` };
+
+    const alertsResponse = await fetch(`${API_URL}/alerts`, { headers });
+    if (alertsResponse.ok) {
+      setAlerts(await alertsResponse.json());
+    }
+
+    const summaryResponse = await fetch(`${API_URL}/analytics/summary`, {
+      headers,
+    });
+    if (summaryResponse.ok) {
+      setSummary(await summaryResponse.json());
+    }
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setError("");
+
+    const formData = new URLSearchParams();
+    formData.append("username", email);
+    formData.append("password", password);
+
+    const response = await fetch(`${API_URL}/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      setError("Wrong email or password");
+      return;
+    }
+
+    const data = await response.json();
+    localStorage.setItem("token", data.access_token);
+    setToken(data.access_token);
+  }
+
+  function handleLogout() {
+    localStorage.removeItem("token");
+    setToken(null);
+  }
+
+  if (!token) {
+    return (
+      <div className="login-page">
+        <form className="login-box" onSubmit={handleLogin}>
+          <h1>Network Incident Manager</h1>
+          <p>Login to see network alerts</p>
+          <input
+            type="email"
+            placeholder="Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+          <input
+            type="password"
+            placeholder="Password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          {error && <p className="error">{error}</p>}
+          <button type="submit">Login</button>
+        </form>
+      </div>
+    );
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div className="dashboard">
+      <header>
+        <h1>Network Incident Manager</h1>
+        <button onClick={handleLogout}>Logout</button>
+      </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+      {summary && (
+        <div className="cards">
+          <div className="card">Total: {summary.total_alerts}</div>
+          <div className="card">Open: {summary.open}</div>
+          <div className="card">Assigned: {summary.assigned}</div>
+          <div className="card">Resolved: {summary.resolved}</div>
+          <div className="card">
+            Mean resolve: {summary.mean_time_to_resolve_minutes} min
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <h2>Alerts</h2>
+      {alerts.length === 0 && <p>No alerts yet.</p>}
+      {alerts.map((alert) => (
+        <div key={alert.id} className="alert-row">
+          <div>
+            <strong>{alert.title}</strong>
+            <p>{alert.description}</p>
+          </div>
+          <span className={`badge ${alert.severity}`}>{alert.severity}</span>
+          <span className="badge status">{alert.status}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
-export default App
+export default App;
